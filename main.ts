@@ -15,6 +15,9 @@ function argOf(flag: string): string | null {
 
 const OUT = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 const INPUT = argOf('--input') ?? '/input/snapshot.json';
+// The grader runs the program from elsewhere, so its own files come from /bot and never from the cwd.
+const BOT = process.env.MAKEFUN_BOT_DIR ?? '.';
+const repoFile = (name: string) => join(BOT, name);
 
 const snapshot: Snapshot = parseSnapshot(readFileSync(INPUT, 'utf8'));
 const board = buildRadar(snapshot);
@@ -31,7 +34,7 @@ writeFileSync(join(OUT, 'data.js'), dataScript(board));
 
 for (const dir of ['dashboard', 'screenshots']) {
   mkdirSync(join(OUT, dir), { recursive: true });
-  for (const file of readdirSync(dir)) copyFileSync(join(dir, file), join(OUT, dir, file));
+  for (const file of readdirSync(repoFile(dir))) copyFileSync(repoFile(join(dir, file)), join(OUT, dir, file));
 }
 
 writeFileSync(join(OUT, 'dossier.json'), JSON.stringify(buildDossier(OUT, { text_max_bytes: 65_536 })));
