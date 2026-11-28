@@ -8,7 +8,42 @@
 </head>
 <body>
 <a class="skip" href="#board">Skip to the board</a>
-<main id="board" tabindex="-1" aria-busy="true"></main>
+<div class="shell">
+<header class="top">
+<div class="brand"><span class="mark"></span><span class="brand-name">Token Radar</span></div>
+<div class="top-meta"><span id="asof"></span><span>snapshot · floor $50M</span></div>
+</header>
+
+<section class="lede">
+<div>
+<h1>Pre-token protocols, ranked by what the market implies they are worth</h1>
+<p>Every figure below comes from one sealed snapshot and one transparent model: implied value, pressure, viability, traction and maturity. The page shows the arithmetic it ranks on, so you can move any factor and watch the order change.</p>
+</div>
+<div class="facts">
+<div class="fact"><span>protocols on the watchlist</span><b id="total"></b></div>
+<div class="fact"><span>sealed at</span><b id="snapshot"></b></div>
+<div class="fact"><span>floor</span><b>$50,000,000</b></div>
+<div class="fact"><span>model</span><b>v1</b></div>
+</div>
+</section>
+
+<div class="controls">
+<div class="field"><label for="q">search</label><input id="q" type="search" placeholder="name, slug, category or chain"></div>
+<div class="field"><label for="category">category</label><select id="category">
+<option value="all">all</option><option>lending</option><option>dex</option><option>bridge</option><option>staking</option><option>restaking</option><option>infra</option><option>other</option>
+</select></div>
+<div class="field"><label for="chain">chain</label><select id="chain">
+<option value="all">all</option><option>ethereum</option><option>solana</option><option>base</option><option>arbitrum</option><option>other</option>
+</select></div>
+<div class="field"><label for="sort">sort</label><select id="sort">
+<option value="score">implied value</option><option value="tvl">TVL</option><option value="age">age</option><option value="name">name</option>
+</select></div>
+<div class="field"><label>factor sandbox</label><div class="tabs" id="sandbox"></div></div>
+<span class="count" id="count"></span>
+</div>
+
+<main id="board" tabindex="-1" aria-busy="false"></main>
+</div>
 <script src="../data.js"></script>
 <script src="app.js"></script>
 </body>
