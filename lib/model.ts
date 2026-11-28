@@ -58,6 +58,16 @@ export interface BoardRow {
 
 const DAY = 86_400_000;
 
+const MILLIONS = new Intl.NumberFormat('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const PERCENT = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** Dollars as a site reads them aloud, never as a raw run of digits. */
+export function formatUsd(n: number): string {
+  if (n >= 1e9) return `$${(n / 1e9).toFixed(2)}B`;
+  if (n >= 1e6) return `$${(n / 1e6).toFixed(1)}M`;
+  return `$${Math.round(n).toLocaleString('en-US')}`;
+}
+
 /** The snapshot's own category labels, folded to the seven the model prices. First match wins. */
 const CATEGORY_OF: Array<[RegExp, string]> = [
   [/restak/i, 'restaking'],
@@ -142,7 +152,7 @@ export function factorsOf(p: Protocol, age: number | null): Record<'pressure' | 
   return {
     pressure: {
       value: pressure,
-      why: tvlM >= 250 ? `${tvlM.toFixed(0)}M TVL stands behind it` : tvlM < 1 ? `${tvlM.toFixed(2)}M TVL, thin enough to move` : `${tvlM.toFixed(1)}M TVL to stand against`
+      why: tvlM >= 250 ? `${MILLIONS.format(tvlM)}M TVL stands behind it` : tvlM < 1 ? `${MILLIONS.format(tvlM)}M TVL, thin enough to move` : `${MILLIONS.format(tvlM)}M TVL to stand against`
     },
     viability: {
       value: viability,
@@ -150,7 +160,7 @@ export function factorsOf(p: Protocol, age: number | null): Record<'pressure' | 
     },
     traction: {
       value: traction,
-      why: `${(change * 100).toFixed(2)}% over 7d${change < 0 ? ', losing TVL' : change > 0.05 ? ', pulling TVL in' : ''}`
+      why: `${PERCENT.format(change * 100)}% over 7d${change < 0 ? ', losing TVL' : change > 0.05 ? ', pulling TVL in' : ''}`
     },
     maturity: { value: maturity, why: age === null ? 'no listing date, treated as new' : `${age} days listed` }
   };
