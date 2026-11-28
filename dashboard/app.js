@@ -123,7 +123,7 @@
       node('h3', { text: 'Farm plan' }),
       node('p', { class: 'plan-head', text: p.action + ' · ' + usd(p.capital_usd) + ' · ' + p.hold_days + ' days · risk ' + p.risk }),
       node('ol', { class: 'steps' }, p.steps.map(function (s) {
-        return node('li', null, node('span', { class: 's', text: s.text }), node('span', { class: 'c', text: usd(s.cost_usd) + ' · ' + s.days + 'd' }));
+        return node('li', null, node('span', { class: 's', text: s.text }), node('span', { class: 'c', text: usd(s.cost_usd) + ' · ' + s.days + 'd' + (s.label ? ' · ' + s.label : '') }));
       })),
       node('div', { class: 'totals' },
         node('span', { text: 'cost ' + usd(p.cost_usd) }),

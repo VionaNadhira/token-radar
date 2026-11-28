@@ -158,7 +158,9 @@ td.c-name, th.c-name { overflow-wrap: anywhere; }
 .detail p.plan-head { margin-top: var(--step-2); color: var(--muted); font-size: 13px; }
 .steps { margin: var(--step-3) 0 0; padding-left: var(--step-5); display: grid; gap: var(--step-3); }
 .steps li { padding-left: var(--step-1); font-size: 14px; }
-.steps .c { display: block; color: var(--muted); font-family: var(--font-num); font-size: 11px; }
+.steps .c { display: block; color: var(--muted); font-family: var(--font-num); font-size: 11px; letter-spacing: 0.02em; text-transform: uppercase; }
+.steps li { padding: 6px 0; border-bottom: 1px solid var(--border); }
+.steps li:last-child { border-bottom: 0; }
 .totals { display: flex; flex-wrap: wrap; gap: var(--step-4); margin-top: var(--step-4); padding-top: var(--step-3); border-top: 1px solid var(--border); font-family: var(--font-num); font-size: 12px; color: var(--muted); }
 
 .model h3 { font-size: 14px; }
