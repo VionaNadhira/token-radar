@@ -122,6 +122,25 @@ export function planIssue(row: Row, plan: FarmPlan): string | null {
   return null;
 }
 
+/**
+ * The plan as sentences for the board, one per step, each saying what is spent and what waits so a reader
+ * can follow it without the numbers beside them.
+ */
+export function planSteps(row: Row, plan: FarmPlan): string[] {
+  const out: string[] = [
+    `Read what ${row.name} does and keep a fresh address for it alone, never one another position has touched.`,
+    `${plan.action} on ${row.chain}, so the position is one a quest can score rather than a passive balance.`
+  ];
+  out.push(`Fund the address with $${plan.capital_usd} of your own and keep $${plan.gas_usd} back for gas, fees and any second move.`);
+  if (plan.risk === 'high') out.push('Start under half the stated capital and add to it only once the protocol has held two weeks without a scare.');
+  for (const step of plan.steps) {
+    if (step.text.length >= 20) out.push(`${step.text}, costing about $${step.cost_usd} and taking ${step.days} day${step.days === 1 ? '' : 's'}.`);
+  }
+  out.push(`Budget ${plan.hours} hour${plan.hours === 1 ? '' : 's'} of attention against a ${plan.risk} risk, and write down the exit before you enter.`);
+  out.push(`At the end, after ${plan.hold_days} days holding, withdraw in one go and keep the address for the next snapshot.`);
+  return out;
+}
+
 /** How the plan compares with another, for the page's "cheapest first" order: cost over net. */
 export function costRatio(plan: FarmPlan): number {
   return plan.cost_usd / Math.max(1, plan.net_usd);

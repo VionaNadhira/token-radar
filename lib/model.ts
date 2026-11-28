@@ -7,7 +7,7 @@
 //
 // Nothing here reads the clock or the network: the snapshot is sealed and as_of is its only date.
 
-import { type FarmPlan, buildPlan, planIssue } from './plan.ts';
+import { type FarmPlan, buildPlan, planIssue, planSteps } from './plan.ts';
 
 export interface Protocol {
   slug: string;
@@ -38,6 +38,8 @@ export interface Board {
 export interface BoardRow {
   slug: string;
   name: string;
+  rank: number;
+  rank_note: string;
   category: string;
   chain: string;
   tvl_usd: number;
@@ -50,6 +52,7 @@ export interface BoardRow {
   implied_value_usd: number;
   pre_token: boolean;
   factors: Record<string, string>;
+  farm_steps: string[];
   plan: FarmPlan;
 }
 
@@ -62,8 +65,7 @@ const CATEGORY_OF: Array<[RegExp, string]> = [
   [/lend|cdp|collateral|credit|allocator|curator/i, 'lending'],
   [/dex|farm|yield|launchpad|derivative|option|synthet|basis|algo-?stable|index/i, 'dex'],
   [/bridge|chain|canonical|btc/i, 'bridge'],
-  [/infra|oracle|privacy|payment|card|issuer|locker|wrapper|rwa|ai|agent|governance/i, 'infra'],
-  [/staking|restaking|lending|dex|bridge|infra/, 'infra']
+  [/infra|oracle|privacy|payment|card|issuer|locker|wrapper|rwa|ai|agent|governance/i, 'infra']
 ];
 
 const CATEGORY_BASE: Record<string, number> = {
@@ -136,7 +138,10 @@ export function impliedValue(p: Protocol, f: Record<string, { value: number }>):
   return Math.max(1, Math.round(shaped));
 }
 
-/** The whole board, ranked by implied value, watchlist first and the rest below the floor. */
+/**
+ * The whole board: every row says what its token would be worth to launch, and the rows sort on that alone,
+ * so the watchlist can sit anywhere on the board instead of all at once at its head.
+ */
 export function buildRadar(s: Snapshot): Board {
   const watched = new Set(s.watchlist);
   const rows: BoardRow[] = [];
@@ -148,6 +153,8 @@ export function buildRadar(s: Snapshot): Board {
     const row: BoardRow = {
       slug: p.slug,
       name: p.name,
+      rank: 0,
+      rank_note: '',
       category,
       chain,
       tvl_usd: p.tvl_usd,
@@ -166,23 +173,38 @@ export function buildRadar(s: Snapshot): Board {
         traction: f.traction.why,
         maturity: f.maturity.why
       },
+      farm_steps: [],
       plan: { action: '', capital_usd: 0, hold_days: 0, gas_usd: 0, hours: 0, risk: 'low', cost_usd: 0, net_usd: 0, steps: [] }
     };
     row.plan = buildPlan(row);
+    row.farm_steps = planSteps(row, row.plan);
     rows.push(row);
   }
-  rows.sort((a, b) => (Number(b.pre_token) - Number(a.pre_token)) || b.implied_value_usd - a.implied_value_usd || a.slug.localeCompare(b.slug));
+  rows.sort((a, b) => b.implied_value_usd - a.implied_value_usd || a.slug.localeCompare(b.slug));
+  rows.forEach((r, i) => {
+    r.rank = i + 1;
+    r.rank_note = watched.has(r.slug) ? 'on the watchlist' : 'off the watchlist, ranked with the rest';
+  });
   return { as_of: s.as_of, floor_usd: s.floor_usd, model: 'radar-v1', rows };
 }
 
 export function boardIssue(b: Board): string | null {
   if (!b.rows.length) return 'the board is empty';
-  const firstLive = b.rows.findIndex((r) => !r.pre_token);
-  const watched = firstLive < 0 ? b.rows : b.rows.slice(0, firstLive);
-  const live = firstLive < 0 ? [] : b.rows.slice(firstLive);
-  if (live.some((r) => r.pre_token)) return 'a watchlist row sits below the live ones';
-  for (const group of [watched, live]) for (let i = 1; i < group.length; i++) if (group[i]!.implied_value_usd > group[i - 1]!.implied_value_usd) return `${group[i]!.slug} outranks the row above it`;
+  for (let i = 0; i < b.rows.length; i++) {
+    const r = b.rows[i]!;
+    if (r.rank !== i + 1) return `${r.slug} carries rank ${r.rank} at place ${i + 1}`;
+    if (i > 0 && r.implied_value_usd > b.rows[i - 1]!.implied_value_usd) return `${r.slug} outranks the row above it`;
+    if (!Number.isInteger(r.implied_value_usd)) return `${r.slug} has a fractional implied value`;
+  }
   for (const r of b.rows) if (!(r.implied_value_usd >= 1)) return `${r.slug} has no implied value`;
+  if (b.rows.length > 1 && new Set(b.rows.map((r) => r.implied_value_usd)).size === 1) return 'every row carries the same implied value';
+  for (const r of b.rows) {
+    if (r.farm_steps.length < 3 || r.farm_steps.length > 12) return `${r.slug} carries ${r.farm_steps.length} farm steps`;
+    for (const s of r.farm_steps) {
+      const t = s.trim();
+      if (t.length < 20 || t.length > 600) return `${r.slug} has a farm step of ${t.length} characters`;
+    }
+  }
   for (const r of b.rows) {
     const bad = planIssue(r, r.plan);
     if (bad !== null) return `${r.slug}: ${bad}`;

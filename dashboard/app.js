@@ -86,7 +86,7 @@
     var shown = live(row);
     return node('tr', { class: row.slug === view.open ? 'is-open' : null, onclick: function () { view.open = view.open === row.slug ? null : row.slug; render(); } },
       node('td', { class: 'rank', text: String(rank) }),
-      node('td', { class: 'name' },
+      node('td', { class: 'name c-name' },
         node('span', { class: 'title', text: row.name }),
         node('span', { class: 'slug', text: row.slug }),
         row.pre_token ? node('span', { class: 'tag', text: 'pre-token' }) : node('span', { class: 'tag tag-live', text: 'live' })),
@@ -101,7 +101,7 @@
 
   function renderDetail(row) {
     var p = row.plan;
-    return node('section', { class: 'detail' },
+    return node('section', { class: 'detail' }, node('div', { class: 'detail-scroll' },
       node('h2', { text: row.name + ' · ' + row.slug }),
       node('p', { class: 'lede', text: row.summary || 'No summary in the snapshot.' }),
       node('div', { class: 'grid' },
@@ -124,7 +124,7 @@
       node('div', { class: 'totals' },
         node('span', { text: 'cost ' + usd(p.cost_usd) }),
         node('span', { text: 'net ' + usd(p.net_usd) }),
-        node('span', { text: p.hours + ' hours' })));
+        node('span', { text: p.hours + ' hours' }))));
   }
 
   function render() {
@@ -134,13 +134,17 @@
       ['pre-token', 'live', 'all'].map(function (t) {
         return node('button', { class: 'tab' + (view.tab === t ? ' on' : ''), text: t, onclick: function () { view.tab = t; render(); } });
       })));
-    mount.appendChild(node('table', { class: 'board' },
+    mount.appendChild(node('div', { class: 'table-wrap' }, node('table', { class: 'board' },
+      node('colgroup', null,
+        node('col', { class: 'c-rank' }), node('col', { class: 'c-name' }), node('col', { class: 'c-num' }),
+        node('col', { class: 'c-num' }), node('col', { class: 'c-num' }), node('col', { class: 'c-num' }),
+        node('col', { class: 'c-num' }), node('col' ), node('col', { class: 'c-num' })),
       node('thead', null, node('tr', null,
         ['#', 'protocol', 'value', 'ranked', 'pressure', 'viability', 'traction', 'chain', 'age'].map(function (h, i) {
           var key = ['', 'name', '', 'score', '', '', '', '', 'age'][i];
           return node('th', { class: i >= 2 ? 'num' : null, text: h, onclick: key ? function () { view.dir = view.sort === key ? -view.dir : -1; view.sort = key; render(); } : null });
         }))),
-      node('tbody', null, rows.map(function (r, i) { return rowFor(r, i + 1); }))));
+      node('tbody', null, rows.map(function (r, i) { return rowFor(r, i + 1); })))));
     var open = FLAT.rows.filter(function (r) { return r.slug === view.open; })[0];
     if (open) mount.appendChild(renderDetail(open));
     mount.appendChild(node('p', { class: 'foot', text: rows.length + ' of ' + FLAT.rows.length + ' protocols · snapshot ' + FLAT.as_of }));

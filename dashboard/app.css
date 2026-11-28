@@ -76,7 +76,10 @@ a { color: var(--accent); }
 .count { margin-left: auto; color: var(--muted); font-size: 13px; align-self: center; }
 
 .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-panel); overflow: hidden; }
-.table-wrap { overflow-x: auto; }
+/* The screenshot is capped at 1440 pixels on its long side, so the list is a window of its own rather than a
+   strip of every row: about ten rows scroll under the header and the page keeps a height a frame can hold. */
+.table-wrap { overflow: auto; max-height: 560px; }
+thead th { position: sticky; top: 0; z-index: 1; background: var(--surface); }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th, td { padding: var(--step-3) var(--step-3); border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }
 th { color: var(--muted); font-size: 12px; font-weight: 500; white-space: nowrap; }
@@ -104,11 +107,18 @@ tbody tr[data-selected="true"] { background: color-mix(in srgb, var(--accent) 8%
 .button { min-height: 36px; padding: 0 var(--step-4); border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface); }
 .button.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); }
 
+.c-rank { width: 52px; }
+.c-name { width: 40%; }
+.c-num { width: 92px; }
+td.c-name, th.c-name { overflow-wrap: anywhere; }
+
 .detail {
   position: fixed; top: 0; right: 0; bottom: 0; width: min(520px, 92vw); z-index: 10;
-  background: var(--surface); border-left: 1px solid var(--border); padding: var(--step-5);
-  overflow-y: auto; transform: translateX(0); transition: transform 200ms cubic-bezier(0, 0, 0.2, 1);
+  background: var(--surface); border-left: 1px solid var(--border);
+  display: flex; flex-direction: column; transform: translateX(0); transition: transform 200ms cubic-bezier(0, 0, 0.2, 1);
+  box-shadow: -12px 0 32px rgba(22, 33, 28, 0.12);
 }
+.detail-scroll { overflow-y: auto; padding: var(--step-5); flex: 1 1 auto; }
 .detail[hidden] { display: none; }
 .detail { margin: 0 0 0 auto; max-height: 100%; }
 .detail::backdrop { background: rgba(22, 33, 28, 0.28); }
