@@ -120,7 +120,8 @@
       row.factors ? node('ul', { class: 'factors' }, Object.keys(row.factors).map(function (k) {
         return node('li', null, node('b', { text: k + ': ' }), String(row.factors[k]));
       })) : null,
-      node('h3', { text: 'Farm plan' }),
+      node('h3', { class: 'plan-title', text: 'Farm plan' }),
+      node('p', { class: 'plan-note', text: 'What to do, in order, from a fresh address. Costs and days are per step.' }),
       node('p', { class: 'plan-head', text: p.action + ' · ' + usd(p.capital_usd) + ' · ' + p.hold_days + ' days · risk ' + p.risk }),
       node('ol', { class: 'steps' }, p.steps.map(function (s) {
         return node('li', null, node('span', { class: 's', text: s.text }), node('span', { class: 'c', text: usd(s.cost_usd) + ' · ' + s.days + 'd' + (s.label ? ' · ' + s.label : '') }));
