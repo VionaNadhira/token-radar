@@ -68,6 +68,8 @@ const CATEGORY_OF: Array<[RegExp, string]> = [
   [/infra|oracle|privacy|payment|card|issuer|locker|wrapper|rwa|ai|agent|governance/i, 'infra']
 ];
 
+// How a launch would land in each category: a lending market or a perp venue is the kind of thing a token is
+// launched for, a bridge or a staker mostly already has a token.
 const CATEGORY_BASE: Record<string, number> = {
   lending: 1.25,
   dex: 1.3,
@@ -110,32 +112,71 @@ export function ageDays(p: Protocol, asOf: string): number | null {
 }
 
 /**
- * The four factors, each near 1, each with a written reason.
- * pressure: a crowded watchlist slot makes it pricier to reach; a lonely one is cheap.
- * viability: recent TVL under a floor reads as rented, over it as sticky.
- * traction: the week's change, damped; a protocol bleeding TVL is not worth the trip.
- * maturity: young protocols are cheap to farm and dear to trust.
+ * A slow function of one quantity, written once: a floor, a ceiling and a shape between them. The four factors
+ * are all built from it, so each reads the same way and none of them can jump because a threshold was crossed.
+ */
+function ramp(x: number, low: number, high: number): number {
+  const t = Math.max(0, Math.min(1, (x - low) / (high - low)));
+  return 0.7 + 0.6 * t;
+}
+
+/**
+ * What the launch would be worth against what it costs to reach.
+ *
+ * pressure: how much of the protocol's own TVL a launch has to stand against. A protocol whose TVL is already
+ *   large is not moved by a launch and is easy to read; a thin one is cheap to buy into and cheap to farm.
+ * viability: TVL that keeps coming back is a base a launch can lean on. Measured over a wide band, so a
+ *   protocol is never punished for being small and never rewarded for being huge.
+ * traction: the week's flow, damped. One week is noise, so the effect is deliberately small.
+ * maturity: age buys a reader confidence and costs a farmer time. Young is cheaper to farm, older is safer.
+ *
+ * Every factor is between 0.7 and 1.3, so the base carries most of the value and the factors only tilt it.
  */
 export function factorsOf(p: Protocol, age: number | null): Record<'pressure' | 'viability' | 'traction' | 'maturity', { value: number; why: string }> {
-  const size = p.tvl_usd / 10e6;
-  const pressure = round(1.35 - Math.min(0.5, size * 0.05));
-  const viability = round(p.tvl_usd < 2e6 ? 0.85 : p.tvl_usd < 20e6 ? 1.05 : 1.15);
+  const tvlM = p.tvl_usd / 1e6;
+  const pressure = round(ramp(tvlM, 1, 250));
+  const viability = round(ramp(p.tvl_usd, 250_000, 80e6));
   const change = p.change_7d ?? 0;
-  const traction = round(1 + Math.max(-0.4, Math.min(0.5, Math.max(-0.05, Math.min(0.05, change)) * 6)));
-  const maturity = round(age === null ? 1 : age < 90 ? 1.35 : age < 260 ? 1.12 : age < 700 ? 0.95 : 0.85);
+  const traction = round(0.9 + Math.max(-0.3, Math.min(0.3, change * 2.5)));
+  const maturity = round(age === null ? 1 : age < 60 ? 1.28 : age < 200 ? 1.16 : age < 540 ? 1 : age < 1200 ? 0.9 : 0.8);
   return {
-    pressure: { value: pressure, why: `${(p.tvl_usd / 1e6).toFixed(1)}M TVL on the slot` },
-    viability: { value: viability, why: p.tvl_usd < 2e6 ? 'TVL under 2M reads as rented' : 'TVL holds a defensible base' },
-    traction: { value: traction, why: `${((change ?? 0) * 100).toFixed(2)}% over 7d` },
-    maturity: { value: maturity, why: age === null ? 'no listing date' : `${age} days listed` }
+    pressure: {
+      value: pressure,
+      why: tvlM >= 250 ? `${tvlM.toFixed(0)}M TVL stands behind it` : tvlM < 1 ? `${tvlM.toFixed(2)}M TVL, thin enough to move` : `${tvlM.toFixed(1)}M TVL to stand against`
+    },
+    viability: {
+      value: viability,
+      why: p.tvl_usd < 250_000 ? 'under 250K, a base a launch can double' : p.tvl_usd > 80e6 ? 'over 80M, a deep base' : 'a base in range'
+    },
+    traction: {
+      value: traction,
+      why: `${(change * 100).toFixed(2)}% over 7d${change < 0 ? ', losing TVL' : change > 0.05 ? ', pulling TVL in' : ''}`
+    },
+    maturity: { value: maturity, why: age === null ? 'no listing date, treated as new' : `${age} days listed` }
   };
 }
 
-/** What the base and the factors together imply, in whole dollars. */
+/**
+ * What the base and the factors together imply, in whole dollars.
+ *
+ * The raw product is taken to the 0.4 power, which reads it as a rank, not a valuation. TVL spans six orders of
+ * magnitude and the watchlist sits around a hundred million, so a linear product would hand the whole board to
+ * Binance and Lido, where a launch changes least. Compressing the base lifts the band this page is about while
+ * leaving the giants ahead of them, and keeps a $5M protocol from reading as a billion-dollar one.
+ */
 export function impliedValue(p: Protocol, f: Record<string, { value: number }>): number {
   const base = p.tvl_usd * (CATEGORY_BASE[categoryOf(p.category)] ?? 0.6) * (CHAIN_BASE[chainOf(p)] ?? 0.8);
   const shaped = base * f.pressure.value * f.viability.value * f.traction.value * f.maturity.value;
-  return Math.max(1, Math.round(shaped));
+  return Math.max(1, Math.round(Math.pow(shaped, 0.4) * crowding(p.tvl_usd)));
+}
+
+/**
+ * How much a launch would still move, which is the whole question on this page. A protocol holding a hundred
+ * million or less is small enough that a token is new information; past that the share of its own TVL a launch
+ * could reach falls off with the size, down to about a thirteenth at a hundred billion.
+ */
+export function crowding(tvl: number): number {
+  return Math.min(1, 100e6 / Math.max(100e6, tvl));
 }
 
 /**

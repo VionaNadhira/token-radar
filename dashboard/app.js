@@ -105,7 +105,7 @@
 
   function renderDetail(row) {
     var p = row.plan;
-    return node('section', { class: 'detail' }, node('div', { class: 'detail-scroll' },
+    return node('section', { class: 'detail', onclick: function (e) { if (e.target === e.currentTarget) { view.open = null; render(); } } }, node('div', { class: 'detail-scroll' },
       node('h2', { text: row.name + ' · ' + row.slug }),
       node('p', { class: 'lede', text: row.summary || 'No summary in the snapshot.' }),
       node('div', { class: 'grid' },
@@ -132,6 +132,7 @@
   }
 
   function render() {
+    if (mount.isConnected === false) document.body.classList.remove('detail-open');
     var rows = FLAT.rows.filter(passes).sort(compare);
     mount.innerHTML = '';
     mount.appendChild(node('div', { class: 'tabs' },
@@ -156,6 +157,7 @@
         node('button', { class: 'button', text: 'clear the filters', onclick: function () { clear(); } })));
     }
     var open = FLAT.rows.filter(function (r) { return r.slug === view.open; })[0];
+    document.body.classList.toggle('detail-open', !!open);
     if (open) mount.appendChild(renderDetail(open));
     mount.appendChild(node('p', { class: 'foot', text: rows.length + ' of ' + FLAT.rows.length + ' protocols · snapshot ' + FLAT.as_of }));
   }

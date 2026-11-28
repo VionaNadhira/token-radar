@@ -138,6 +138,7 @@ td.c-name, th.c-name { overflow-wrap: anywhere; }
   position: fixed; top: 0; right: 0; bottom: 0; width: min(540px, 94vw); z-index: 10;
   background: var(--surface); border-left: 1px solid var(--border);
   display: flex; flex-direction: column; box-shadow: -18px 0 44px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
 }
 .detail[hidden] { display: none; }
 .detail::backdrop { background: rgba(8, 11, 15, 0.6); }
@@ -179,4 +180,12 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
+
+/* The sheet sits against the right edge, so everything left of it is bare page. Fading that sliver out keeps the
+   open row from competing with the detail it opened. */
+.detail-open::before {
+  content: ''; position: fixed; inset: 0 0 0 auto; z-index: 9; pointer-events: none;
+  width: calc(100% - min(540px, 94vw));
+  background: rgba(9, 12, 17, 0.6);
 }
