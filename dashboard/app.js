@@ -67,7 +67,7 @@
     if (view.chain !== 'all' && row.chain !== view.chain) return false;
     if (view.q) {
       var hay = (row.name + ' ' + row.slug + ' ' + row.category + ' ' + row.chain).toLowerCase();
-      if (hay.indexOf(view.q) === 0 ? false : hay.indexOf(view.q) < 0) return false;
+      if (hay.indexOf(view.q) < 0) return false;
     }
     return true;
   }
@@ -78,6 +78,10 @@
       case 'name': return d * a.name.localeCompare(b.name);
       case 'tvl': return d * (a.tvl_usd - b.tvl_usd);
       case 'age': return d * ((a.age_days || 0) - (b.age_days || 0));
+      case 'chain': return d * a.chain.localeCompare(b.chain);
+      case 'pressure': return d * (a.pressure - b.pressure);
+      case 'viability': return d * (a.viability - b.viability);
+      case 'traction': return d * (a.traction - b.traction);
       default: return d * (live(a) - live(b));
     }
   }
@@ -141,13 +145,29 @@
         node('col', { class: 'c-num' }), node('col' ), node('col', { class: 'c-num' })),
       node('thead', null, node('tr', null,
         ['#', 'protocol', 'value', 'ranked', 'pressure', 'viability', 'traction', 'chain', 'age'].map(function (h, i) {
-          var key = ['', 'name', '', 'score', '', '', '', '', 'age'][i];
-          return node('th', { class: i >= 2 ? 'num' : null, text: h, onclick: key ? function () { view.dir = view.sort === key ? -view.dir : -1; view.sort = key; render(); } : null });
+          var key = ['', 'name', 'score', 'score', 'pressure', 'viability', 'traction', 'chain', 'age'][i];
+          var arrow = key && view.sort === key ? (view.dir < 0 ? ' v' : ' ^') : '';
+          return node('th', { class: i >= 2 ? 'num' : null, text: h + arrow, onclick: key ? function () { view.dir = view.sort === key ? -view.dir : -1; view.sort = key; if (sort) sort.value = key === 'score' ? 'score' : view.sort; render(); } : null });
         }))),
       node('tbody', null, rows.map(function (r, i) { return rowFor(r, i + 1); })))));
+    if (!rows.length) {
+      mount.appendChild(node('div', { class: 'empty' },
+        node('p', { text: 'Nothing matches ' + [view.q && '"' + view.q + '"', view.category !== 'all' && view.category, view.chain !== 'all' && view.chain].filter(Boolean).join(' + ') + ' in the ' + view.tab + ' rows.' }),
+        node('button', { class: 'button', text: 'clear the filters', onclick: function () { clear(); } })));
+    }
     var open = FLAT.rows.filter(function (r) { return r.slug === view.open; })[0];
     if (open) mount.appendChild(renderDetail(open));
     mount.appendChild(node('p', { class: 'foot', text: rows.length + ' of ' + FLAT.rows.length + ' protocols · snapshot ' + FLAT.as_of }));
+  }
+
+  function clear() {
+    view.q = ''; view.category = 'all'; view.chain = 'all'; view.sort = 'score'; view.dir = -1; view.open = null;
+    if (search) search.value = '';
+    if (cat) cat.value = 'all';
+    if (chain) chain.value = 'all';
+    var sort = document.getElementById('sort');
+    if (sort) sort.value = 'score';
+    render();
   }
 
   function gear() {
@@ -170,6 +190,8 @@
   if (cat) cat.addEventListener('change', function (e) { view.category = e.target.value; render(); });
   var chain = document.getElementById('chain');
   if (chain) chain.addEventListener('change', function (e) { view.chain = e.target.value; render(); });
+  var sort = document.getElementById('sort');
+  if (sort) sort.addEventListener('change', function (e) { view.sort = e.target.value; render(); });
 
   gear();
   render();
