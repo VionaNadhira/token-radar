@@ -194,6 +194,8 @@ export function crowding(tvl: number): number {
  * so the watchlist can sit anywhere on the board instead of all at once at its head.
  */
 export function buildRadar(s: Snapshot): Board {
+  // The watchlist is the floor the house asked for and the page may go further, never the ceiling: the board
+  // carries every protocol in the snapshot, so a reader sees what a launch would cost below the floor too.
   const watched = new Set(s.watchlist);
   const rows: BoardRow[] = [];
   for (const p of s.protocols) {
