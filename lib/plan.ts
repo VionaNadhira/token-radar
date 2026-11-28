@@ -116,8 +116,15 @@ export function planIssue(row: Row, plan: FarmPlan): string | null {
   if (plan.steps.length < 3) return 'a plan needs at least three steps';
   if (plan.steps.some((s) => s.text.length < 20)) return 'every step says what to do in full';
   if (plan.cost_usd !== plan.capital_usd + plan.gas_usd) return 'cost must be capital plus gas';
-  if (plan.net_usd !== row.tvl_usd * 0 + row.implied_value_usd - plan.cost_usd) return 'net must follow the implied value';
+  if (plan.net_usd !== row.implied_value_usd - plan.cost_usd) return 'net must follow the implied value';
+  if (!(plan.gas_usd > 0) || !(plan.capital_usd > 0)) return 'a plan carries capital and gas';
+  if (!(plan.hold_days >= 7)) return 'a farm position needs at least a week';
   return null;
+}
+
+/** How the plan compares with another, for the page's "cheapest first" order: cost over net. */
+export function costRatio(plan: FarmPlan): number {
+  return plan.cost_usd / Math.max(1, plan.net_usd);
 }
 
 export function weightOf(row: Row): number {

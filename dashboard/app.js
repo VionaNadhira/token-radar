@@ -57,36 +57,8 @@
     return n;
   }
 
-  // The farm plan: category, chain, TVL and age pick the action, the capital, the hold and every cost.
-  // No protocol is treated as special.
-  function plan(row) {
-    var action, capital, hold, risk, effort;
-    if (row.category === 'lending' || row.category === 'dex') { action = 'Supply a two-sided position, keep the pool balanced'; capital = 2500; hold = 21; risk = 'medium'; effort = 'an hour a week'; }
-    else if (row.category === 'bridge' || row.category === 'infra') { action = 'Bridge a small amount and hold it, chase the volume quest'; capital = 750; hold = 30; risk = 'low'; effort = 'set and forget'; }
-    else if (row.category === 'restaking' || row.category === 'staking') { action = 'Stake from a cold address, never move the position mid-epoch'; capital = 1500; hold = 45; risk = 'medium'; effort = 'twenty minutes once'; }
-    else { action = 'Test the product on testnet, then a small mainnet position'; capital = 500; hold = 14; risk = 'high'; effort = 'two evenings'; }
-    if (row.chain === 'solana') capital = Math.round(capital * 0.7);
-    if (row.tvl_usd >= 50e6) capital = Math.round(capital * 1.4);
-    if (row.age_days !== null && row.age_days < 120) risk = risk === 'low' ? 'medium' : 'high';
-    var gas = row.chain === 'ethereum' ? 45 : row.chain === 'solana' ? 2 : 8;
-    var hours = effort === 'set and forget' ? 0.5 : effort === 'twenty minutes once' ? 0.34 : effort === 'an hour a week' ? hold / 7 : 4;
-    return {
-      action: action,
-      capital_usd: capital,
-      hold_days: hold,
-      gas_usd: gas,
-      hours: Math.round(hours * 10) / 10,
-      risk: risk,
-      cost_usd: capital + gas,
-      net_usd: row.implied_value_usd - capital - gas,
-      steps: [
-        { text: action + ' on ' + row.chain + ', from a fresh address', cost_usd: 0, days: 0 },
-        { text: 'Fund it with ' + usd(capital) + ' and bridge ' + usd(gas) + ' for gas', cost_usd: gas, days: 1 },
-        { text: 'Hold ' + hold + ' days, claim anything the quest asks', cost_usd: 0, days: hold },
-        { text: 'Withdraw in one go and keep the address for the next snapshot', cost_usd: row.chain === 'ethereum' ? gas * 2 : gas, days: 2 }
-      ]
-    };
-  }
+  // The farm plan comes from lib/plan.ts with the row: the page never derives it itself, so the code the
+  // board was built with and the plan a reader sees cannot drift.
 
   function passes(row) {
     if (view.tab === 'pre-token' && !row.pre_token) return false;
@@ -128,7 +100,7 @@
   }
 
   function renderDetail(row) {
-    var p = plan(row);
+    var p = row.plan;
     return node('section', { class: 'detail' },
       node('h2', { text: row.name + ' · ' + row.slug }),
       node('p', { class: 'lede', text: row.summary || 'No summary in the snapshot.' }),

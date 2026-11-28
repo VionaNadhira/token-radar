@@ -7,6 +7,8 @@
 //
 // Nothing here reads the clock or the network: the snapshot is sealed and as_of is its only date.
 
+import { type FarmPlan, buildPlan, planIssue } from './plan.ts';
+
 export interface Protocol {
   slug: string;
   name: string;
@@ -48,6 +50,7 @@ export interface BoardRow {
   implied_value_usd: number;
   pre_token: boolean;
   factors: Record<string, string>;
+  plan: FarmPlan;
 }
 
 const DAY = 86_400_000;
@@ -114,9 +117,9 @@ export function ageDays(p: Protocol, asOf: string): number | null {
 export function factorsOf(p: Protocol, age: number | null): Record<'pressure' | 'viability' | 'traction' | 'maturity', { value: number; why: string }> {
   const size = p.tvl_usd / 10e6;
   const pressure = round(1.35 - Math.min(0.5, size * 0.05));
-  const viability = round(1.2 - Math.abs(p.tvl_usd < 2e6 ? 0.35 : 0.05));
+  const viability = round(p.tvl_usd < 2e6 ? 0.85 : p.tvl_usd < 20e6 ? 1.05 : 1.15);
   const change = p.change_7d ?? 0;
-  const traction = round(1 + Math.max(-0.4, Math.min(0.5, change * 3)));
+  const traction = round(1 + Math.max(-0.4, Math.min(0.5, Math.max(-0.05, Math.min(0.05, change)) * 6)));
   const maturity = round(age === null ? 1 : age < 90 ? 1.35 : age < 260 ? 1.12 : age < 700 ? 0.95 : 0.85);
   return {
     pressure: { value: pressure, why: `${(p.tvl_usd / 1e6).toFixed(1)}M TVL on the slot` },
@@ -142,7 +145,7 @@ export function buildRadar(s: Snapshot): Board {
     const f = factorsOf(p, age);
     const chain = chainOf(p);
     const category = categoryOf(p.category);
-    rows.push({
+    const row: BoardRow = {
       slug: p.slug,
       name: p.name,
       category,
@@ -162,8 +165,11 @@ export function buildRadar(s: Snapshot): Board {
         viability: f.viability.why,
         traction: f.traction.why,
         maturity: f.maturity.why
-      }
-    });
+      },
+      plan: { action: '', capital_usd: 0, hold_days: 0, gas_usd: 0, hours: 0, risk: 'low', cost_usd: 0, net_usd: 0, steps: [] }
+    };
+    row.plan = buildPlan(row);
+    rows.push(row);
   }
   rows.sort((a, b) => (Number(b.pre_token) - Number(a.pre_token)) || b.implied_value_usd - a.implied_value_usd || a.slug.localeCompare(b.slug));
   return { as_of: s.as_of, floor_usd: s.floor_usd, model: 'radar-v1', rows };
@@ -177,6 +183,10 @@ export function boardIssue(b: Board): string | null {
   if (live.some((r) => r.pre_token)) return 'a watchlist row sits below the live ones';
   for (const group of [watched, live]) for (let i = 1; i < group.length; i++) if (group[i]!.implied_value_usd > group[i - 1]!.implied_value_usd) return `${group[i]!.slug} outranks the row above it`;
   for (const r of b.rows) if (!(r.implied_value_usd >= 1)) return `${r.slug} has no implied value`;
+  for (const r of b.rows) {
+    const bad = planIssue(r, r.plan);
+    if (bad !== null) return `${r.slug}: ${bad}`;
+  }
   return null;
 }
 
